@@ -86,6 +86,8 @@ h2{font-size:19px;margin:26px 0 10px;font-weight:700}
 .tag{background:var(--acc2);color:var(--acc);border-radius:14px;padding:4px 11px;font-size:14px;font-weight:600}
 .ing{display:flex;align-items:center;gap:14px;min-height:52px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:18px;line-height:1.35;cursor:pointer}
 .ing input,.shop-item input{width:26px;height:26px;flex:none;accent-color:var(--acc);margin:0}
+.ing-h{margin:18px 0 2px;padding-bottom:6px;border-bottom:2px solid var(--acc);color:var(--acc);font-weight:700;font-size:16px;text-transform:uppercase;letter-spacing:.05em}
+.ing-h:first-child{margin-top:4px}
 .ing input:checked+span,.shop-item.checked .txt{text-decoration:line-through;color:var(--mut)}
 ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
 ol.steps li{counter-increment:s;display:flex;gap:14px;padding:12px 0;font-size:18px;line-height:1.55}
@@ -134,6 +136,25 @@ ol.steps li::before{content:counter(s);flex:none;width:32px;height:32px;border-r
 .shop-item .txt{flex:1}
 .shop-item .c{color:var(--mut);font-size:14px}
 .rowx{display:flex;gap:8px;margin:6px 0 4px;flex-wrap:wrap}
+/* teme */
+.tbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.tog{display:flex;align-items:center;gap:8px;min-height:46px;font-weight:500}.tog input{width:22px;height:22px;accent-color:var(--acc)}
+.pickT{margin:8px 0 4px;padding:16px;border-radius:16px;background:var(--acc);color:#fff;cursor:pointer;display:block}
+.pickT small{display:block;opacity:.8}.pickT b{font-size:20px}
+details.th{border-radius:18px;background:var(--bg);margin:12px 0;overflow:hidden}
+details.th summary{list-style:none;display:flex;align-items:center;gap:14px;padding:14px 16px;min-height:72px;cursor:pointer}
+details.th summary::-webkit-details-marker{display:none}
+details.th summary::after{content:"›";font-size:26px;color:var(--fg);transform:rotate(90deg)}
+details.th[open] summary::after{transform:rotate(-90deg)}
+.th .em{font-size:32px}.th .tt{flex:1}.th .tt small{display:block;color:var(--fg);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px}.th .tt b{font-size:20px}
+.th .cn{background:#fff;color:var(--fg);font-weight:700;border-radius:14px;padding:2px 11px}
+.tsub{margin:0;padding:0 16px 8px;color:#4b524e;font-size:15px}
+.th ul{list-style:none;margin:0;padding:4px 10px 12px}
+li.tr{display:flex;align-items:center;gap:12px;background:#fff;border-radius:12px;margin:6px 0;padding:8px 12px 8px 8px;min-height:60px;cursor:pointer}
+.tth{width:48px;height:48px;border-radius:10px;overflow:hidden;flex:none;background:var(--soft);display:grid;place-items:center;font-size:22px}
+.tth img{width:100%;height:100%;object-fit:cover}
+li.tr .nm{flex:1;min-width:0}li.tr .nm b{display:block;font-weight:600;line-height:1.25}li.tr .nm small{color:var(--mut)}
+li.tr .chev{color:var(--fg);font-size:22px}
 /* ing search */
 .res{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer;min-height:64px}
 .res .t{width:64px;height:64px;border-radius:12px;overflow:hidden;flex:none;background:var(--soft);display:grid;place-items:center;font-size:24px}
@@ -234,6 +255,36 @@ function foodEmoji(m){
   const c = CATEGORIES.find(c=>c.id===m.category); return c ? c.emoji : '🍽';
 }
 const REAL_TODAY = new Date();
+const THEMES = [
+  { key:'pon', day:'Ponedeljek', title:'Juhast ponedeljek', emoji:'🍲', sub:'Juhe in enolončnice', bg:'#fdf1d9', fg:'#b7791f' },
+  { key:'tor', day:'Torek', title:'Pasta torek', emoji:'🍝', sub:'Testenine in lazanja, vsak teden drugače', bg:'#fde4e1', fg:'#c0392b' },
+  { key:'sre', day:'Sreda', title:'Svetovna sreda', emoji:'🌍', sub:'Curry, wok, azijsko in mehiško', bg:'#e3efe7', fg:'#24543F' },
+  { key:'cet', day:'Četrtek', title:'Četrtek na hitro', emoji:'⚡', sub:'Sendviči, tortilje, solate in jajčne jedi', bg:'#e6e9f6', fg:'#3b4cb8' },
+  { key:'pet', day:'Petek', title:'Ribji petek', emoji:'🐟', sub:'Ribe in morski sadeži', bg:'#e4f1fb', fg:'#17709e' },
+  { key:'sob', day:'Sobota', title:'Skleda sobota', emoji:'🥗', sub:'Sklede, solate, polpeti in zelenjavni prigrizki', bg:'#eaf3d8', fg:'#4d7c0f' },
+  { key:'ned', day:'Nedelja', title:'Nedeljsko kosilo', emoji:'🍗', sub:'Počasneje: pečenke, rižote, enolončnice, pite', bg:'#f3e6f7', fg:'#7b2d8e' },
+];
+// Vrstica sestavin, ki se konča z dvopičjem (npr. »Za testo:«), je naslov skupine, ne sestavina.
+const isHeading = l => /:\s*$/.test(String(l).trim());
+const DAY_KEYS = THEMES.map(t => t.key);
+const isKid = m => m.category === 'otroci' || (m.tags||[]).includes('za otroke');
+const isMain = m => !(m.tags||[]).includes('osnova') && (['kosilo','vecerja'].includes(m.category) || DAY_KEYS.includes(m.day));
+// Samodejni predlog dneva, če recept nima ročno nastavljenega (uvoz iz JSON polja "day" ali urejanje).
+function guessDay(m){
+  if(!['kosilo','vecerja'].includes(m.category)) return '';
+  const n = normalizeText(m.name);
+  const has = (...ks) => ks.some(k => n.includes(k));
+  if(has('juh','enolonc','ricet','gulaz')) return 'pon';
+  if(has('testenin','lazanj','spaget','penne','njok','makaron','fuzil','tortelin','mac &')) return 'tor';
+  if(has('curry','wok','asian','teriyaki','kimci','oyakodon','shakshuka','saksuka','dhal','quesadil','mehi','tajsk','burrito','tacos','falafel','sushi','ramen')) return 'sre';
+  if(has('sendvic','toast','tortilj','wrap','rolic','palacink','omlet','fritat','quiche','pica ')) return 'cet';
+  if(has('losos','postrv','sardel','tun','skusa','riba','gamber','kozic','skoljk','lignj','orad','brancin')) return 'pet';
+  if(has('skled','solata','polpet','humus','bowl','mafin')) return 'sob';
+  const min = parseInt(String(m.prepTime||'').replace(/[^\d].*$/,''), 10);
+  if(min && min <= 15) return 'cet';
+  return 'ned';
+}
+const effectiveDay = m => (DAY_KEYS.includes(m.day) ? m.day : guessDay(m));
 let db = { meals: [] };
 let weekMenu = { selections: {}, shoppingChecked: {}, extraItems: [] };
 let hideCheckedShopping = false;
@@ -297,6 +348,7 @@ function mealDocFields(m){
     lastCooked: m.lastCooked || '', rating: m.rating || 0,
     prepTime: m.prepTime || '', servings: m.servings || '',
     tags: Array.isArray(m.tags) ? m.tags : [], source: m.source || '', favorite: isFav(m),
+    day: DAY_KEYS.includes(m.day) ? m.day : '',
   };
 }
 const withTimeout = (p, ms=12000) => Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')), ms))]);
@@ -652,7 +704,7 @@ function buildShoppingList(){
       if(!meal || !meal.ingredients) return;
       meal.ingredients.forEach(line=>{
         const trimmed = line.trim();
-        if(!trimmed) return;
+        if(!trimmed || isHeading(trimmed)) return;
         const parsed = parseIngredientLine(trimmed);
         const fullName = (parsed.name || trimmed).toLowerCase();
         let nameForKey;
@@ -716,62 +768,6 @@ function shuffle(arr){
   return a;
 }
 
-// Fills the 7 days' "Kosilo" slot for the current week with a randomised
-// mix: 3 meat, 1 fish, 1 pasta, 1 soup, 1 vegetarian. Only overwrites days
-// that don't already have a Kosilo pick. Any type with nothing available in
-// the database is simply skipped (reported back to the caller).
-async function generateWeek(){
- try{
-  // Search both Kosilo and Večerja for candidates — soups in particular are
-  // often filed under Večerja, so restricting to Kosilo alone can leave the
-  // "juha" slot permanently unfillable.
-  const kosiloMeals = db.meals.filter(m => m.category === 'kosilo' || m.category === 'vecerja');
-  const byType = { meso: [], riba: [], testenine: [], juha: [], vegetarijansko: [] };
-  kosiloMeals.forEach(m => byType[classifyMealType(m)].push(m));
-
-  const plan = [
-    ...shuffle(byType.meso).slice(0,3),
-    ...shuffle(byType.riba).slice(0,1),
-    ...shuffle(byType.testenine).slice(0,1),
-    ...shuffle(byType.juha).slice(0,1),
-    ...shuffle(byType.vegetarijansko).slice(0,1),
-  ];
-  const wanted = { meso:3, riba:1, testenine:1, juha:1, vegetarijansko:1 };
-  const gotCounts = { meso:0, riba:0, testenine:0, juha:0, vegetarijansko:0 };
-  plan.forEach(m=>gotCounts[classifyMealType(m)]++);
-  const missing = Object.keys(wanted).filter(t => gotCounts[t] < wanted[t]);
-
-  const shuffledPlan = shuffle(plan);
-  const emptyDayIndexes = [];
-  for(let i=0;i<7;i++){
-    const dayIso = isoDate(addDays(weekStart, i));
-    const already = weekMenu.selections[dayIso] && weekMenu.selections[dayIso]['kosilo'];
-    if(!already) emptyDayIndexes.push(i);
-  }
-  if(emptyDayIndexes.length === 0){
-    alert('Ves teden že ima izbrano kosilo za vsak dan. Če želiš nov predlog, najprej počisti teden ali ročno odstrani nekaj izbir.');
-    return;
-  }
-
-  shuffledPlan.slice(0, emptyDayIndexes.length).forEach((meal, idx)=>{
-    const dayIso = isoDate(addDays(weekStart, emptyDayIndexes[idx]));
-    if(!weekMenu.selections[dayIso]) weekMenu.selections[dayIso] = {};
-    weekMenu.selections[dayIso]['kosilo'] = meal.id;
-  });
-
-  await saveWeek();
-  renderWeek();
-
-  if(missing.length){
-    const labels = { meso:'mesnih', riba:'ribjih', testenine:'testeninskih', juha:'juh', vegetarijansko:'vegetarijanskih' };
-    alert(`Teden je ustvarjen, a v bazi ni bilo dovolj receptov za: ${missing.map(t=>labels[t]).join(', ')}. Dodaj še kakšen tak recept v bazo, pa bo naslednjič polneje.`);
-  }
- }catch(e){
-  console.error('Ustvarjanje tedna ni uspelo', e);
-  alert('Ustvarjanje tedna ni uspelo zaradi nepričakovane napake. Poskusi znova — če se ponovi, sporoči mi natančno sporočilo iz konzole brskalnika, če ga vidiš.');
- }
-}
-
 /* ============================ SEZNAM RECEPTOV ============================ */
 const ui = { q:'', cat:'all', tag:'', fav:false };
 const CHUNK = 30;
@@ -798,11 +794,13 @@ function buildList(){
   $('#moreBtn').onclick = openMenu;
   $('#catChips').onclick = e => {
     const b = e.target.closest('.chip'); if(!b) return;
+    clearSearch();
     if(b.dataset.fav){ ui.fav = !ui.fav; } else { ui.cat = b.dataset.cat; }
     renderChips(); applyFilter();
   };
   $('#tagChips').onclick = e => {
     const b = e.target.closest('.chip'); if(!b) return;
+    clearSearch();
     ui.tag = ui.tag === b.dataset.tag ? '' : b.dataset.tag;
     renderChips(); applyFilter();
   };
@@ -820,12 +818,14 @@ function buildList(){
   sentObs.observe($('#sent'));
   renderChips();
 }
+function clearSearch(){ const q = $('#q'); if(q) q.value = ''; ui.q = ''; const x = $('#qx'); if(x) x.hidden = true; }
 function renderChips(){
   const cats = [{id:'all',label:'Vsi'}, ...CATEGORIES];
-  $('#catChips').innerHTML = cats.map(c => `<button class="chip${ui.cat===c.id?' on':''}" data-cat="${c.id}">${c.label}</button>`).join('')
-    + `<button class="chip${ui.fav?' on':''}" data-fav="1">♥ Priljubljeni</button>`;
+  const srch = !!normalizeText(ui.q).trim();
+  $('#catChips').innerHTML = cats.map(c => `<button class="chip${!srch&&ui.cat===c.id?' on':''}" data-cat="${c.id}">${c.label}</button>`).join('')
+    + `<button class="chip${!srch&&ui.fav?' on':''}" data-fav="1">♥ Priljubljeni</button>`;
   const tags = allTags();
-  $('#tagChips').innerHTML = tags.map(t => `<button class="chip${ui.tag===t?' on':''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
+  $('#tagChips').innerHTML = tags.map(t => `<button class="chip${!srch&&ui.tag===t?' on':''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('');
   $('#tagChips').hidden = tags.length === 0;
 }
 function cardHtml(m){
@@ -846,9 +846,9 @@ function appendChunk(n=CHUNK){
 function applyFilter(keep){
   const keepN = keep ? shown : 0;
   const terms = normalizeText(ui.q).split(/\s+/).filter(Boolean);
+  const searching = terms.length > 0;   // iskanje velja za vse recepte, ne glede na izbrani filter
   listFiltered = db.meals.filter(m =>
-    (ui.cat==='all' || m.category===ui.cat) && (!ui.fav || isFav(m)) &&
-    (!ui.tag || (m.tags||[]).includes(ui.tag)) &&
+    (searching || ((ui.cat==='all' || m.category===ui.cat) && (!ui.fav || isFav(m)) && (!ui.tag || (m.tags||[]).includes(ui.tag)))) &&
     terms.every(t => (sidx.get(m.id)||'').includes(t))
   );
   const nq = normalizeText(ui.q);
@@ -888,8 +888,9 @@ async function toggleFav(id){
 /* ============================ BRALNI POGLED ============================ */
 let curMealId = null;
 function ingListHtml(m){
-  return (m.ingredients||[]).map((l,i) =>
-    `<label class="ing"><input type="checkbox" data-ci="${i}"${isChk(m.id,i)?' checked':''}><span>${esc(l)}</span></label>`).join('');
+  return (m.ingredients||[]).map((l,i) => isHeading(l)
+    ? `<div class="ing-h">${esc(String(l).trim().replace(/:\s*$/,''))}</div>`
+    : `<label class="ing"><input type="checkbox" data-ci="${i}"${isChk(m.id,i)?' checked':''}><span>${esc(l)}</span></label>`).join('');
 }
 function openRead(id){
   const m = mealById(id); curMealId = id;
@@ -906,7 +907,7 @@ function openRead(id){
     </div>
     <div class="rbody">
       <div class="kick">${cat?cat.label:''}</div><h1>${esc(m.name)}</h1>
-      <div class="meta">${m.prepTime?`<span class="pill">⏱ ${esc(m.prepTime)}</span>`:''}${m.servings?`<span class="pill">🍽 ${esc(m.servings)}</span>`:''}${m.lastCooked?`<span class="pill">Skuhano: ${esc(daysAgoLabel(m.lastCooked))}</span>`:''}</div>
+      <div class="meta">${m.prepTime?`<span class="pill">⏱ ${esc(m.prepTime)}</span>`:''}${m.servings?`<span class="pill">🍽 ${esc(m.servings)}</span>`:''}${(()=>{const ed=isMain(m)?effectiveDay(m):'';const th=THEMES.find(t=>t.key===ed);return th?`<span class="pill">📅 ${th.day} · ${th.title}</span>`:'';})()}${m.lastCooked?`<span class="pill">Skuhano: ${esc(daysAgoLabel(m.lastCooked))}</span>`:''}</div>
       ${macros.length?`<div class="macros">${macros.map(([k,l])=>`<div><b>${esc(m[k])}</b><small>${l}</small></div>`).join('')}</div>`:''}
       ${(m.tags||[]).length?`<div class="tagrow">${m.tags.map(t=>`<span class="tag">#${esc(t)}</span>`).join('')}</div>`:''}
       ${(m.ingredients||[]).length?`<h2>Sestavine</h2><div id="ingList">${ingListHtml(m)}</div>
@@ -1023,6 +1024,7 @@ function openEdit(id){
       <button class="lnk danger" id="eRmImg">Odstrani sliko</button></div>
     <label class="fl">Ime recepta<input id="fName" value="${v('name')}" autocomplete="off"></label>
     <label class="fl">Kategorija<select id="fCat">${CATEGORIES.map(c=>`<option value="${c.id}"${c.id===m.category?' selected':''}>${c.label}</option>`).join('')}</select></label>
+    <label class="fl">Dan v tednu (tema)<select id="fDay"><option value="">Samodejno</option>${THEMES.map(t=>`<option value="${t.key}"${m.day===t.key?' selected':''}>${t.day} – ${t.title}</option>`).join('')}</select></label>
     <div class="two"><label class="fl">Čas priprave<input id="fTime" value="${v('prepTime')}" placeholder="npr. 30 min"></label>
       <label class="fl">Porcije<input id="fServ" value="${v('servings')}" placeholder="npr. 4 porcije"></label></div>
     <div class="fl">Oznake<div class="chips wrap" id="fTags"></div>
@@ -1032,7 +1034,10 @@ function openEdit(id){
       <label class="fl">OH (g)<input id="fC" type="number" inputmode="decimal" value="${v('carbs')}"></label>
       <label class="fl">Bel. (g)<input id="fP" type="number" inputmode="decimal" value="${v('protein')}"></label>
       <label class="fl">Mašč. (g)<input id="fF" type="number" inputmode="decimal" value="${v('fat')}"></label></div>
-    <label class="fl">Sestavine (ena na vrstico)<textarea id="fIng" rows="8" placeholder="2 jajci&#10;200 g moke">${esc((m.ingredients||[]).join('\n'))}</textarea></label>
+    <div class="fl">Sestavine (ena na vrstico)
+      <div class="chips wrap" id="grpBtns">${['Za testo','Za nadev','Za preliv','Za omako','Za serviranje'].map(g=>`<button type="button" class="chip" data-g="${g}:">+ ${g}</button>`).join('')}</div>
+      <textarea id="fIng" rows="9" placeholder="Za testo:&#10;300 g moke&#10;2 jajci&#10;Za nadev:&#10;…" style="margin-top:6px">${esc((m.ingredients||[]).join('\n'))}</textarea>
+      <small style="font-weight:400">Vrstica, ki se konča z dvopičjem, postane naslov skupine (brez kljukice, ni na nakupovalnem seznamu).</small></div>
     <label class="fl">Postopek (korake loči s prazno vrstico)<textarea id="fRec" rows="10">${esc(m.recipe||'')}</textarea></label>
     <div style="margin-top:22px;display:grid;gap:12px">
       <button class="btn pri block" id="eSave2">Shrani</button>
@@ -1052,6 +1057,11 @@ function openEdit(id){
     const inp = $('#fTagIn'), t = inp.value.trim().replace(/^#/,'').toLowerCase();
     if(t && !edit.tags.includes(t)) edit.tags.push(t);
     inp.value = ''; renderEditTags();
+  };
+  $('#grpBtns').onclick = e => {
+    const b = e.target.closest('.chip'); if(!b) return;
+    const t = $('#fIng'); t.value = (t.value && !t.value.endsWith('\n') ? t.value + '\n' : t.value) + b.dataset.g + '\n'; t.focus();
+    t.setSelectionRange(t.value.length, t.value.length);
   };
   $('#fTagAdd').onclick = addTag;
   $('#fTagIn').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); addTag(); } };
@@ -1092,7 +1102,7 @@ async function saveEdit(){
   const old = edit.id ? mealById(edit.id) : null;
   const m = {
     ...(old || {}), id: edit.newId, name,
-    category: $('#fCat').value, prepTime: $('#fTime').value.trim(), servings: $('#fServ').value.trim(),
+    category: $('#fCat').value, day: $('#fDay').value, prepTime: $('#fTime').value.trim(), servings: $('#fServ').value.trim(),
     kcal: $('#fK').value, carbs: $('#fC').value, protein: $('#fP').value, fat: $('#fF').value,
     ingredients: $('#fIng').value.split('\n').map(s=>s.trim()).filter(Boolean),
     recipe: $('#fRec').value.trim(), tags: edit.tags, source: $('#fSrc').value.trim(), image: edit.image,
@@ -1134,14 +1144,49 @@ function renderIng(){
 }
 
 /* ============================ TEDEN ============================ */
-let weekTab = 'menu';
+let weekTab = 'themes';
+async function ensureWeek(){
+  if(weekLoaded) return;
+  $('#vWeek').innerHTML = '<div class="loading">Nalagam jedilnik …</div>';
+  await loadWeek(); await syncCookedHistory(); cacheMeals(); weekLoaded = true;
+}
 async function openWeek(){
   show('Week');
-  if(!weekLoaded){
-    $('#vWeek').innerHTML = '<div class="loading">Nalagam jedilnik …</div>';
-    await loadWeek(); await syncCookedHistory(); cacheMeals(); weekLoaded = true;
-  }
+  if(weekTab !== 'themes') await ensureWeek();
   renderWeek();
+}
+function segHtml(){
+  return `<div class="seg">${[['themes','Teme'],['menu','Jedilnik'],['shop','Nakupi']].map(([k,l])=>`<button data-wt="${k}" class="${weekTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+}
+let themeOpen = null, showKids = true, themePick = null;
+function renderThemes(){
+  const y = window.scrollY;
+  const todayKey = DAY_KEYS[(REAL_TODAY.getDay()+6)%7];
+  if(themeOpen === null) themeOpen = todayKey;
+  const by = {}; DAY_KEYS.forEach(k => by[k] = []); const none = [];
+  db.meals.filter(isMain).forEach(m => { const d = effectiveDay(m); if(d) by[d].push(m); else none.push(m); });
+  const rowH = m => {
+    const meta = [m.prepTime && String(m.prepTime).trim(), isKid(m) && '🧒 otroška'].filter(Boolean).join(' · ');
+    return `<li class="tr" data-id="${esc(m.id)}"><div class="tth">${m.image?`<img src="${m.image}" alt="" loading="lazy" decoding="async">`:foodEmoji(m)}</div>
+      <div class="nm"><b>${esc(m.name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</div><span class="chev">›</span></li>`;
+  };
+  const sortL = l => l.filter(m => showKids || !isKid(m)).sort((a,b) => (isKid(a)-isKid(b)) || a.name.localeCompare(b.name,'sl'));
+  const cards = THEMES.map(t => {
+    const l = sortL(by[t.key]);
+    return `<details class="th" data-d="${t.key}"${themeOpen===t.key?' open':''} style="--bg:${t.bg};--fg:${t.fg}${t.key===todayKey?';box-shadow:0 0 0 2px '+t.fg:''}">
+      <summary><span class="em">${t.emoji}</span><span class="tt"><small>${t.day}${t.key===todayKey?' · danes':''}</small><b>${t.title}</b></span><span class="cn">${l.length}</span></summary>
+      <p class="tsub">${t.sub}</p>${l.length?`<ul>${l.map(rowH).join('')}</ul>`:'<p class="tsub">Ni jedi. Dodaj recept ali mu nastavi dan pri urejanju.</p>'}</details>`;
+  }).join('');
+  const nl = sortL(none);
+  const noneCard = nl.length ? `<details class="th" data-d="none"${themeOpen==='none'?' open':''} style="--bg:#f4f6f4;--fg:#6a716d"><summary><span class="em">📌</span><span class="tt"><small>Brez dneva</small><b>Še nerazporejeno</b></span><span class="cn">${nl.length}</span></summary>
+    <p class="tsub">Dan nastaviš pri urejanju recepta (svinčnik → Dan v tednu).</p><ul>${nl.map(rowH).join('')}</ul></details>` : '';
+  const pm = themePick && mealById(themePick);
+  $('#vWeek').innerHTML = `<div class="ttl"><h1>Teden</h1></div>${segHtml()}
+    <div class="tbar"><button class="btn pri sm" id="rndT">🎲 Kaj danes?</button>
+      <label class="tog"><input type="checkbox" id="kidsT"${showKids?' checked':''}>Otroške jedi</label></div>
+    ${pm?`<div class="pickT tr" data-id="${esc(pm.id)}"><small>Predlog za danes (${THEMES[(REAL_TODAY.getDay()+6)%7].title})</small><b>${esc(pm.name)}</b></div>`:''}
+    ${cards}${noneCard}`;
+  window.scrollTo(0, y);
 }
 async function goToWeek(monday){
   $('#vWeek').innerHTML = '<div class="loading">Nalagam jedilnik …</div>';
@@ -1150,6 +1195,7 @@ async function goToWeek(monday){
 }
 function renderWeek(){
   if(curView !== 'Week') return;
+  if(weekTab === 'themes') return renderThemes();
   const y = window.scrollY;
   const weekEnd = addDays(weekStart, 6);
   const isCur = isoDate(weekStart) === isoDate(getMonday(REAL_TODAY));
@@ -1177,7 +1223,7 @@ function renderWeek(){
       });
       days += `<div class="day${isToday?' today':''}"><div class="dh">${DAY_NAMES[i]} <small>${fmtShort(d)}</small>${isToday?'<span class="td">DANES</span>':''}</div>${slots}</div>`;
     }
-    body = `<div class="tools"><button class="btn sm" id="genW">✨ Ustvari kosila</button><button class="btn sm" id="copyW">↶ Kopiraj prejšnji teden</button></div>${days}
+    body = `<div class="tools"><button class="btn sm" id="genW">✨ Ustvari kosila po temah</button><button class="btn sm" id="copyW">↶ Kopiraj prejšnji teden</button></div>${days}
       <div style="text-align:center"><button class="lnk danger" id="clrW">Počisti ta teden</button></div>`;
   } else {
     const shopping = buildShoppingList();
@@ -1202,17 +1248,28 @@ function renderWeek(){
     <div class="wk"><button class="ib" id="prevW" aria-label="Prejšnji teden">${IC.back}</button>
       <div class="wr">${fmtShort(weekStart)} – ${fmtShort(weekEnd)} ${weekEnd.getFullYear()}${!isCur?'<br><button class="lnk" id="todayW">Ta teden</button>':''}</div>
       <button class="ib" id="nextW" aria-label="Naslednji teden" style="transform:scaleX(-1)">${IC.back}</button></div>
-    <div class="seg"><button data-wt="menu" class="${weekTab==='menu'?'on':''}">Jedilnik</button><button data-wt="shop" class="${weekTab==='shop'?'on':''}">Nakupi</button></div>${body}`;
+    ${segHtml()}${body}`;
   window.scrollTo(0, y);
 }
 (function bindWeek(){
   const v = $('#vWeek');
+  v.addEventListener('toggle', e => {
+    const d = e.target; if(!d.classList || !d.classList.contains('th')) return;
+    if(d.open) themeOpen = d.dataset.d; else if(themeOpen === d.dataset.d) themeOpen = '';
+  }, true);
   v.addEventListener('click', async e => {
+    const tr = e.target.closest('.tr'); if(tr){ return go('r/' + tr.dataset.id); }
     const b = e.target.closest('button'); if(!b) return;
+    if(b.id === 'rndT'){
+      const tk = DAY_KEYS[(REAL_TODAY.getDay()+6)%7];
+      const pool = db.meals.filter(m => isMain(m) && effectiveDay(m) === tk && (showKids || !isKid(m)));
+      if(!pool.length){ toast('Za današnjo temo ni jedi.'); return; }
+      themePick = pool[Math.floor(Math.random()*pool.length)].id; return renderThemes();
+    }
     if(b.id === 'prevW') return goToWeek(addDays(weekStart, -7));
     if(b.id === 'nextW') return goToWeek(addDays(weekStart, 7));
     if(b.id === 'todayW') return goToWeek(getMonday(REAL_TODAY));
-    if(b.dataset.wt){ weekTab = b.dataset.wt; return renderWeek(); }
+    if(b.dataset.wt){ weekTab = b.dataset.wt; if(weekTab !== 'themes') await ensureWeek(); return renderWeek(); }
     if(b.dataset.view) return go('r/' + b.dataset.view);
     if(b.id === 'genW') return generateWeek();
     if(b.id === 'copyW') return copyPreviousWeek();
@@ -1232,6 +1289,7 @@ function renderWeek(){
   });
   v.addEventListener('change', async e => {
     const t = e.target;
+    if(t.id === 'kidsT'){ showKids = t.checked; return renderThemes(); }
     if(t.matches('select[data-day]')){
       const day = t.dataset.day, cat = t.dataset.cat;
       if(!weekMenu.selections[day]) weekMenu.selections[day] = {};
@@ -1258,6 +1316,33 @@ function renderWeek(){
     await saveWeek(); renderWeek();
   }
 })();
+
+async function generateWeek(){
+  try{
+    const empty = [];
+    for(let i=0;i<7;i++){
+      const iso = isoDate(addDays(weekStart, i));
+      if(!(weekMenu.selections[iso] && weekMenu.selections[iso]['kosilo'])) empty.push(i);
+    }
+    if(!empty.length){ alert('Ves teden že ima izbrano kosilo za vsak dan. Če želiš nov predlog, najprej počisti teden ali ročno odstrani nekaj izbir.'); return; }
+    const missing = [];
+    empty.forEach(i => {
+      const th = THEMES[i];
+      const all = db.meals.filter(m => isMain(m) && effectiveDay(m) === th.key);
+      let pool = all.filter(m => !isKid(m));
+      if(!pool.length) pool = all;
+      if(!pool.length){ missing.push(th.title); return; }
+      // raje tisto, kar že dolgo nisi skuhala
+      pool = pool.slice().sort((a,b) => (a.lastCooked||'').localeCompare(b.lastCooked||''));
+      const pick = shuffle(pool.slice(0, Math.max(3, Math.ceil(pool.length/2))))[0];
+      const iso = isoDate(addDays(weekStart, i));
+      if(!weekMenu.selections[iso]) weekMenu.selections[iso] = {};
+      weekMenu.selections[iso]['kosilo'] = pick.id;
+    });
+    await saveWeek(); renderWeek();
+    if(missing.length) alert('Za te teme ni bilo nobenega recepta: ' + missing.join(', ') + '.');
+  }catch(e){ console.error('Ustvarjanje tedna ni uspelo', e); alert('Ustvarjanje tedna ni uspelo. Poskusi znova.'); }
+}
 
 /* ============================ MENI / UVOZ / IZVOZ ============================ */
 let installPrompt = null;
@@ -1316,7 +1401,8 @@ async function runImport(raw){
       if(item.recipe != null) existing.recipe = String(item.recipe);
       ['kcal','carbs','protein','fat','prepTime','servings','source'].forEach(k => { if(item[k] != null) existing[k] = String(item[k]); });
       if(item.image) existing.image = String(item.image);
-      if(item.tags != null) existing.tags = toTags(item.tags);
+      if(item.tags != null) existing.tags = [...new Set([...(existing.tags||[]), ...toTags(item.tags)])];
+      if(DAY_KEYS.includes(item.day)) existing.day = item.day;
       if(item.favorite != null) existing.favorite = !!item.favorite;
       toSave.push(existing); updated++;
     } else if(validCats.includes(item.category)){
@@ -1329,7 +1415,7 @@ async function runImport(raw){
         protein: item.protein!=null ? String(item.protein) : '', fat: item.fat!=null ? String(item.fat) : '',
         image: item.image ? String(item.image) : '', prepTime: item.prepTime ? String(item.prepTime) : '',
         servings: item.servings ? String(item.servings) : '', source: item.source ? String(item.source) : '',
-        tags: item.tags != null ? toTags(item.tags) : [], favorite: !!item.favorite,
+        tags: item.tags != null ? toTags(item.tags) : [], favorite: !!item.favorite, day: DAY_KEYS.includes(item.day) ? item.day : '',
       };
       db.meals.push(meal); toSave.push(meal); added++;
     } else skipped++;
@@ -1337,6 +1423,7 @@ async function runImport(raw){
   const ok = await saveMealsInChunks(toSave);
   indexAll(); cacheMeals(); listDirty = true;
   if(curView === 'List') applyFilter(true);
+  if(curView === 'Week') renderWeek();
   $('#toast').hidden = true;
   if(!ok) alert('Shranjevanje ni uspelo v celoti. Poskusi znova — že shranjeni recepti ostanejo, ostale lahko uvoziš še enkrat.');
   else alert(`Dodanih ${added}, posodobljenih ${updated}.` + (skipped ? ` Preskočenih ${skipped} (ni ujemanja po imenu in manjka/napačna kategorija).` : ''));
