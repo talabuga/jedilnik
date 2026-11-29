@@ -154,6 +154,7 @@ li.tr{display:flex;align-items:center;gap:12px;background:#fff;border-radius:12p
 .tth{width:48px;height:48px;border-radius:10px;overflow:hidden;flex:none;background:var(--soft);display:grid;place-items:center;font-size:22px}
 .tth img{width:100%;height:100%;object-fit:cover}
 li.tr .nm{flex:1;min-width:0}li.tr .nm b{display:block;font-weight:600;line-height:1.25}li.tr .nm small{color:var(--mut)}
+li.tr .addw{width:40px;height:40px;border:1.5px solid var(--fg);color:var(--fg);font-size:22px;line-height:1;margin-right:-4px}
 li.tr .chev{color:var(--fg);font-size:22px}
 /* ing search */
 .res{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer;min-height:64px}
@@ -915,7 +916,7 @@ function openRead(id){
       ${steps.length?`<h2>Postopek</h2><ol class="steps">${steps.map(s=>`<li><span>${esc(s)}</span></li>`).join('')}</ol>`:(!(m.ingredients||[]).length?'<p class="note">Ta recept še nima sestavin ali postopka. Dodaj jih z gumbom za urejanje (svinčnik).</p>':'')}
       ${notes.map(n=>`<div class="note">${esc(n)}</div>`).join('')}
       ${src?`<div class="src">Vir: ${linkify(src)}</div>`:''}
-      <div class="rowx" style="margin-top:20px"><button class="btn" id="cookedBtn">✓ Skuhano danes</button></div>
+      <div class="rowx" style="margin-top:20px"><button class="btn" id="addWkBtn">📅 Dodaj v jedilnik</button><button class="btn" id="cookedBtn">✓ Skuhano danes</button></div>
     </div>
     ${steps.length?`<div class="cta"><button class="btn pri block" id="cookBtn">▶ Začni kuhati</button></div>`:''}`;
   show('Sub');
@@ -923,6 +924,7 @@ function openRead(id){
   $('#favBtn').onclick = () => toggleFav(id);
   $('#rEdit').onclick = () => go('edit/' + id);
   const cb = $('#cookBtn'); if(cb) cb.onclick = () => go('cook/' + id);
+  $('#addWkBtn').onclick = () => openAddToWeek(m.id);
   $('#cookedBtn').onclick = async () => {
     const prev = m.lastCooked; m.lastCooked = isoDate(REAL_TODAY);
     cacheMeals();
@@ -1168,7 +1170,7 @@ function renderThemes(){
   const rowH = m => {
     const meta = [m.prepTime && String(m.prepTime).trim(), isKid(m) && '🧒 otroška'].filter(Boolean).join(' · ');
     return `<li class="tr" data-id="${esc(m.id)}"><div class="tth">${m.image?`<img src="${m.image}" alt="" loading="lazy" decoding="async">`:foodEmoji(m)}</div>
-      <div class="nm"><b>${esc(m.name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</div><span class="chev">›</span></li>`;
+      <div class="nm"><b>${esc(m.name)}</b>${meta?`<small>${esc(meta)}</small>`:''}</div><button class="ib addw" data-addw="${esc(m.id)}" aria-label="Dodaj v jedilnik">＋</button><span class="chev">›</span></li>`;
   };
   const sortL = l => l.filter(m => showKids || !isKid(m)).sort((a,b) => (isKid(a)-isKid(b)) || a.name.localeCompare(b.name,'sl'));
   const cards = THEMES.map(t => {
@@ -1187,6 +1189,55 @@ function renderThemes(){
     ${pm?`<div class="pickT tr" data-id="${esc(pm.id)}"><small>Predlog za danes (${THEMES[(REAL_TODAY.getDay()+6)%7].title})</small><b>${esc(pm.name)}</b></div>`:''}
     ${cards}${noneCard}`;
   window.scrollTo(0, y);
+}
+
+/* ---- dodaj recept v tedenski jedilnik (iz Tem ali iz recepta) ---- */
+function openAddToWeek(id){
+  const m = mealById(id); if(!m) return;
+  const mon = getMonday(REAL_TODAY), todayIso = isoDate(REAL_TODAY);
+  const ed = isMain(m) ? effectiveDay(m) : '';
+  let def = todayIso;
+  if(ed){
+    const idx = DAY_KEYS.indexOf(ed);
+    for(let i=0;i<14;i++){ const d = addDays(mon, i); if(i%7 === idx && isoDate(d) >= todayIso){ def = isoDate(d); break; } }
+  }
+  let dopt = '';
+  for(let i=0;i<14;i++){
+    const d = addDays(mon, i), iso = isoDate(d);
+    if(iso < todayIso) continue;
+    dopt += `<option value="${iso}"${iso===def?' selected':''}>${DAY_NAMES[i%7]} ${fmtShort(d)}${iso===todayIso?' (danes)':''}${i>=7?' · prihodnji teden':''}</option>`;
+  }
+  const defCat = CATEGORIES.some(c => c.id === m.category) ? m.category : 'kosilo';
+  const copt = CATEGORIES.map(c => `<option value="${c.id}"${c.id===defCat?' selected':''}>${esc(c.label)}</option>`).join('');
+  openSheet(`<h3>Dodaj v jedilnik</h3><p class="sub" style="margin:0 0 10px"><b>${esc(m.name)}</b></p>
+    <div class="slot"><span class="sl">Dan</span><select id="awDay">${dopt}</select></div>
+    <div class="slot"><span class="sl">Obrok</span><select id="awCat">${copt}</select></div>
+    <div class="rowx" style="margin-top:14px"><button class="btn" id="awNo">Prekliči</button><button class="btn pri" id="awOk">Dodaj</button></div>`);
+  $('#awNo').onclick = closeSheet;
+  $('#awOk').onclick = async () => {
+    const iso = $('#awDay').value, cat = $('#awCat').value;
+    const monday = getMonday(new Date(iso + 'T12:00:00'));
+    const same = isoDate(monday) === isoDate(weekStart);
+    $('#awOk').disabled = true;
+    const prevStart = weekStart, prevMenu = weekMenu;
+    if(!same){ weekStart = monday; await loadWeek(); }
+    const cur = (weekMenu.selections[iso] && weekMenu.selections[iso][cat]) || '';
+    if(cur && cur !== m.id){
+      const nm = cur.startsWith('~') ? cur.slice(1) : mealName(cur);
+      if(nm && !confirm(`Ta obrok že vsebuje »${nm}«. Zamenjam z »${m.name}«?`)){
+        if(!same){ weekStart = prevStart; weekMenu = prevMenu; }
+        $('#awOk').disabled = false; return;
+      }
+    }
+    if(!weekMenu.selections[iso]) weekMenu.selections[iso] = {};
+    weekMenu.selections[iso][cat] = m.id;
+    await saveWeek();
+    if(!same){ weekStart = prevStart; weekMenu = prevMenu; }
+    closeSheet();
+    const dl = DAY_NAMES[(new Date(iso+'T12:00:00').getDay()+6)%7];
+    toast(`Dodano: ${dl} · ${(CATEGORIES.find(c=>c.id===cat)||{}).label||''}`);
+    if(curView === 'Week' && weekTab !== 'themes') renderWeek();
+  };
 }
 async function goToWeek(monday){
   $('#vWeek').innerHTML = '<div class="loading">Nalagam jedilnik …</div>';
@@ -1258,6 +1309,7 @@ function renderWeek(){
     if(d.open) themeOpen = d.dataset.d; else if(themeOpen === d.dataset.d) themeOpen = '';
   }, true);
   v.addEventListener('click', async e => {
+    const ab = e.target.closest('[data-addw]'); if(ab){ return openAddToWeek(ab.dataset.addw); }
     const tr = e.target.closest('.tr'); if(tr){ return go('r/' + tr.dataset.id); }
     const b = e.target.closest('button'); if(!b) return;
     if(b.id === 'rndT'){
