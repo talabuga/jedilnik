@@ -928,7 +928,7 @@ function openRead(id){
   $('#cookedBtn').onclick = async () => {
     const prev = m.lastCooked; m.lastCooked = isoDate(REAL_TODAY);
     cacheMeals();
-    if(await saveMeal(m)){ toast('Označeno kot skuhano danes'); openRead(id); }
+    if(await saveMeal(m)){ delete chk[id]; saveChk(); toast('Označeno kot skuhano danes'); openRead(id); }
     else { m.lastCooked = prev; toast('Ni se shranilo. Preveri povezavo.'); }
   };
   const cc = $('#clrChk'); if(cc) cc.onclick = () => { delete chk[id]; saveChk(); openRead(id); };
@@ -973,6 +973,7 @@ async function cookNext(){
   const m = mealById(cook.id);
   if(confirm('Končano! Označim recept kot skuhan danes?')){
     m.lastCooked = isoDate(REAL_TODAY); cacheMeals(); saveMeal(m);
+    delete chk[m.id]; saveChk();
   }
   goBack('r/' + cook.id);
 }
