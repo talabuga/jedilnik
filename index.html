@@ -181,6 +181,8 @@ li.tr .chev{color:var(--fg);font-size:22px}
 #toast{position:fixed;left:50%;bottom:calc(var(--tab) + 18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;border-radius:22px;padding:11px 18px;z-index:90;max-width:90vw;text-align:center;font-size:15px}
 .loading{padding:80px 0;text-align:center;color:var(--mut)}
 @media (min-width:700px){.view{padding-left:24px;padding-right:24px}}
+.ph.plate,.hero.plate{aspect-ratio:1}
+.hero.plate img{object-fit:contain}
 </style>
 </head>
 <body>
@@ -839,7 +841,7 @@ function cardHtml(m){
   const cat = CATEGORIES.find(c=>c.id===m.category);
   const meta = [m.prepTime && String(m.prepTime).trim(), m.kcal && (m.kcal + ' kcal')].filter(Boolean).join(' · ');
   const img = m.image
-    ? `<div class="ph"><img src="${m.image}" alt="" loading="lazy" decoding="async"></div>`
+    ? `<div class="ph${(m.tags||[]).includes('igrivi zajtrki')?' plate':''}"><img src="${m.image}" alt="" loading="lazy" decoding="async"></div>`
     : `<div class="ph none c-${m.category}">${foodEmoji(m)}</div>`;
   return `<article class="card" data-id="${esc(m.id)}" role="link" tabindex="0">${img}
     <button class="fav" aria-label="Priljubljen"><span>${IC.heart(isFav(m))}</span></button>
@@ -906,7 +908,7 @@ function openRead(id){
   const src = m.source || pSrc;
   const macros = [['kcal','kcal'],['carbs','OH'],['protein','Bel.'],['fat','Mašč.']].filter(([k])=>m[k]!=='' && m[k]!=null);
   $('#vSub').innerHTML = `
-    <div class="hero${m.image?'':' none c-'+m.category}">
+    <div class="hero${(m.tags||[]).includes('igrivi zajtrki')?' plate':''}${m.image?'':' none c-'+m.category}">
       ${m.image ? `<img src="${m.image}" alt="">` : foodEmoji(m)}
       <div class="htop"><button class="rb" id="rBack" aria-label="Nazaj">${IC.back}</button>
         <div class="r"><button class="rb" id="favBtn" aria-label="Priljubljen">${IC.heart(isFav(m))}</button>
@@ -1530,6 +1532,7 @@ document.getElementById('vList').addEventListener('keydown', e => {
   }
   history.replaceState({ i: 0 }, '', location.href);
   if(!CONFIG_READY){ $('#vList').innerHTML = '<div class="loading">Manjka nastavitev Firebase.</div>'; return; }
+  if(new URLSearchParams(location.search).get('zajtrki') === 'igrivi') ui.tag = 'igrivi zajtrki';
   buildList();
   const cached = await cacheGet('meals');
   let haveCache = false;
