@@ -235,6 +235,7 @@ function fmtShort(d){ return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.`; }
 const DAY_NAMES = ['Ponedeljek','Torek','Sreda','Četrtek','Petek','Sobota','Nedelja'];
 const CATEGORIES = [
   { id: 'zajtrk',  label: 'Zajtrk',  emoji: '🥣' },
+  { id: 'togo', label: 'Malice TO GO', emoji: '🎒' },
   { id: 'kosilo',  label: 'Kosilo',  emoji: '🍲' },
   { id: 'vecerja', label: 'Večerja', emoji: '🥗' },
   { id: 'malica',  label: 'Sladice', emoji: '🍰' },
@@ -509,7 +510,12 @@ async function copyPreviousWeek(){
     alert('Prejšnjega tedna ni bilo mogoče kopirati.');
   }
 }
-function mealsByCategory(catId){ return db.meals.filter(m => m.category === catId); }
+function matchesCategory(m, catId){
+  return m.category === catId ||
+    (catId === 'togo' && (m.tags || []).includes('malice to go')) ||
+    (catId === 'otroci' && isKid(m));
+}
+function mealsByCategory(catId){ return db.meals.filter(m => matchesCategory(m, catId)); }
 function mealById(id){ return db.meals.find(x=>x.id===id) || null; }
 function mealName(id){ const m = mealById(id); return m ? m.name : null; }
 
@@ -849,7 +855,7 @@ function applyFilter(keep){
   const terms = normalizeText(ui.q).split(/\s+/).filter(Boolean);
   const searching = terms.length > 0;   // iskanje velja za vse recepte, ne glede na izbrani filter
   listFiltered = db.meals.filter(m =>
-    (searching || ((ui.cat==='all' || m.category===ui.cat) && (!ui.fav || isFav(m)) && (!ui.tag || (m.tags||[]).includes(ui.tag)))) &&
+    (searching || ((ui.cat==='all' || matchesCategory(m, ui.cat)) && (!ui.fav || isFav(m)) && (!ui.tag || (m.tags||[]).includes(ui.tag)))) &&
     terms.every(t => (sidx.get(m.id)||'').includes(t))
   );
   const nq = normalizeText(ui.q);
