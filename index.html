@@ -183,11 +183,34 @@ li.tr .chev{color:var(--fg);font-size:22px}
 @media (min-width:700px){.view{padding-left:24px;padding-right:24px}}
 .ph.plate,.hero.plate{aspect-ratio:1}
 .hero.plate img{object-fit:contain}
+
+#tabbar button{min-width:0;line-height:1.05}
+#tabbar [data-tab="trening"]{gap:1px}
+#tabbar [data-tab="trening"] span{max-width:5.2em}
+#vTraining .fuel-note{background:var(--acc2);color:var(--acc);padding:14px 16px;border-radius:var(--r);font-size:15px;line-height:1.45;margin:4px 0 16px}
+#vTraining h2{font-size:18px;margin:22px 0 6px}
+#vTraining article{padding:14px 0;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:12px}
+#vTraining .food-icon{background:var(--c-zajtrk);border-radius:14px;flex:none;width:44px;height:44px;display:grid;place-items:center;font-size:23px}
+#vTraining section+section .food-icon{background:var(--c-malica)}
+#vTraining h3{margin:0;font-size:17px}
+#vTraining p{margin:5px 0;line-height:1.45;font-size:15px}
+#vTraining small{color:var(--mut);font-size:13px}
 </style>
 </head>
 <body>
 <div id="vList" class="view"></div>
 <div id="vIng" class="view" hidden></div>
+<div id="vTraining" class="view" hidden>
+  <div class="ttl"><h1>Pred treningom</h1></div>
+  <div class="fuel-note"><strong>Od zajtrka je minilo že več ur?</strong> Če imaš čas, izberi večjo malico. Če greš kmalu od doma, poskusi manjši prigrizek, ki ti dobro sede. Spij še malo vode.</div>
+  <div class="seg" role="group" aria-label="Vrsta treninga">
+    <button data-fuel="all" class="on" aria-pressed="true">Vse</button>
+    <button data-fuel="run" aria-pressed="false">Tek</button>
+    <button data-fuel="strength" aria-pressed="false">Moč</button>
+  </div>
+  <small>Za eno osebo · Čas in količine prilagodi počutju.</small>
+  <div id="fuelList" aria-live="polite"></div>
+</div>
 <div id="vWeek" class="view" hidden></div>
 <div id="vSub" class="view" hidden></div>
 <div id="vCook" hidden></div>
@@ -196,6 +219,7 @@ li.tr .chev{color:var(--fg);font-size:22px}
   <button data-tab="ing"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Imam doma</button>
   <button data-tab="new" class="plus"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>Dodaj</button>
   <button data-tab="week"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Teden</button>
+  <button data-tab="trening"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg><span>Pred treningom</span></button>
 </nav>
 <div id="sheet" hidden></div>
 <div id="toast" hidden></div>
@@ -451,7 +475,7 @@ function openSheet(html){
 function closeSheet(){ const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; }
 
 /* ---------------- navigacija ---------------- */
-const VIEWS = { List:'#vList', Ing:'#vIng', Week:'#vWeek', Sub:'#vSub', Cook:'#vCook' };
+const VIEWS = { List:'#vList', Ing:'#vIng', Week:'#vWeek', Training:'#vTraining', Sub:'#vSub', Cook:'#vCook' };
 let curView = '';
 const scrollPos = {};
 function show(name){
@@ -459,9 +483,9 @@ function show(name){
   curView = name;
   Object.keys(VIEWS).forEach(n => { $(VIEWS[n]).hidden = (n !== name); });
   $('#tabbar').hidden = (name === 'Sub' || name === 'Cook');
-  const tab = name === 'List' ? '' : name === 'Ing' ? 'ing' : name === 'Week' ? 'week' : null;
+  const tab = name === 'List' ? '' : name === 'Ing' ? 'ing' : name === 'Week' ? 'week' : name === 'Training' ? 'trening' : null;
   document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  window.scrollTo(0, (name==='List'||name==='Ing'||name==='Week') ? (scrollPos[name]||0) : 0);
+  window.scrollTo(0, (name==='List'||name==='Ing'||name==='Week'||name==='Training') ? (scrollPos[name]||0) : 0);
 }
 function depth(){ return (history.state && history.state.i) || 0; }
 function go(hash, replace){
@@ -1491,6 +1515,45 @@ async function runImport(raw){
 }
 
 /* ============================ ZAGON ============================ */
+// Hitre malice so na voljo brez uvoza v osebno zbirko receptov.
+const fuelGroups = [
+  { title: '15–30 min prej · nekaj malega', items: [
+    ['both','🍌','Zrela banana',1,'Olupi polovico do eno manjšo banano. Priročno za zgodnji jutranji trening.'],
+    ['run','🍯','Riževa vaflja z medom',1,'Na 2 riževa vaflja razmaži skupaj 1 žličko medu.'],
+    ['both','🍞','Toast z marmelado',2,'Popeci 1 rezino belega toasta in jo premaži z 2 žličkama marmelade.'],
+    ['run','🍎','Jabolčna čežana in preste',1,'Vzemi 100 g gladke čežane v vrečki in majhno pest slanih prestic (15 g).'],
+    ['strength','🌴','Datlji za na pot',1,'Razkoščiči 3 manjše mehke datlje ali 1 velik datelj Medjool.']
+  ]},
+  { title: '1–2 uri prej · večja malica', items: [
+    ['strength','🥣','Skyr z banano in medom',2,'V 150 g skyra nareži 1 banano in dodaj 1 žličko medu.'],
+    ['both','🥛','Koruzni kosmiči z mlekom',1,'40 g koruznih kosmičev prelij z 200 ml mleka. Po želji uporabi mleko brez laktoze.'],
+    ['run','🥖','Žemlja z marmelado in jogurt',2,'Prereži 1 manjšo belo žemljo, namaži jo z 1 žlico marmelade in zraven pojej 125 g navadnega jogurta.'],
+    ['strength','🌯','Tortilja s skuto in puranom',3,'Manjšo tortiljo premaži s 60 g pasirane skute, dodaj 2 rezini puranjih prsi in zvij.'],
+    ['both','🫐','Bananin napitek z borovnicami',3,'Zmiksaj 1 banano, 150 g tekočega jogurta in pest borovnic. Po želji razredči z vodo.']
+  ]}
+];
+function renderFuel(filter){
+  const labels = {both:'Tek in moč',run:'Tek',strength:'Moč'};
+  document.querySelectorAll('#vTraining [data-fuel]').forEach(button => {
+    const active = button.dataset.fuel === filter;
+    button.classList.toggle('on',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
+  $('#fuelList').innerHTML = fuelGroups.map(group => {
+    const cards = group.items.filter(([kind]) => filter === 'all' || kind === 'both' || filter === kind)
+      .map(([kind,icon,name,minutes,prep]) => `<article>
+        <span class="food-icon" aria-hidden="true">${icon}</span>
+        <div><h3>${name}</h3><p>${prep}</p><small>${labels[kind]} · Priprava ${minutes} min</small></div>
+      </article>`).join('');
+    return `<section><h2>${group.title}</h2>${cards}</section>`;
+  }).join('');
+}
+$('#vTraining').addEventListener('click', e => {
+  const button = e.target.closest('[data-fuel]');
+  if(button) renderFuel(button.dataset.fuel);
+});
+renderFuel('all');
+
 function route(){
   stopWake();
   const [p, id] = location.hash.replace(/^#\/?/, '').split('/');
@@ -1503,6 +1566,7 @@ function route(){
     toast('Ta recept nima postopka.'); return go('r/' + id, true);
   }
   if(p === 'ing'){ if(!$('#ingQ')) buildIng(); return show('Ing'); }
+  if(p === 'trening') return show('Training');
   if(p === 'week') return openWeek();
   if(!listBuilt) buildList();
   if(listDirty || !$('#grid').children.length) applyFilter(true);
@@ -1513,7 +1577,7 @@ document.getElementById('tabbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
   const t = b.dataset.tab, cur = location.hash.replace(/^#\/?/, '').split('/')[0];
   if(t === cur) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-  go(t, !!cur && ['ing','week'].includes(cur) && ['', 'ing', 'week'].includes(t));
+  go(t, !!cur && ['ing','week','trening'].includes(cur) && ['', 'ing', 'week', 'trening'].includes(t));
 });
 document.addEventListener('keydown', e => {
   if(curView === 'Cook'){
@@ -1534,6 +1598,7 @@ document.getElementById('vList').addEventListener('keydown', e => {
   if(!CONFIG_READY){ $('#vList').innerHTML = '<div class="loading">Manjka nastavitev Firebase.</div>'; return; }
   if(new URLSearchParams(location.search).get('zajtrki') === 'igrivi') ui.tag = 'igrivi zajtrki';
   buildList();
+  if(location.hash === '#/trening') route();
   const cached = await cacheGet('meals');
   let haveCache = false;
   if(Array.isArray(cached) && cached.length){ db.meals = cached; indexAll(); haveCache = true; route(); }
